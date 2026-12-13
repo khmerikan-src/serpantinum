@@ -15,7 +15,7 @@ from cli import run_cli
 from deploy_local import deploy_local
 from kind import check_layout_links, detect_kind, resolve_running_tree
 from migrations import mark_all_applied, run_pending_migrations
-from net import NetworkError, fetch_bytes, manifest_url
+from net import NetworkError, fetch_manifest
 from paths import UpdatePaths, read_auto_update_setting
 from stage import (
     bootstrap_and_stage,
@@ -155,8 +155,7 @@ def cmd_stage(args: argparse.Namespace) -> int:
         )
     current_ver, _ = read_current_version_and_manifest(paths)
     try:
-        raw = fetch_bytes(
-            manifest_url(),
+        raw = fetch_manifest(
             engine_version=current_ver or "0.0.0",
             cache_path=paths.manifest_cache_file,
             meta_path=paths.manifest_cache_meta_file,

@@ -26,8 +26,7 @@ from net import (
     NetworkError,
     build_file_url,
     download_verified_to_temp,
-    fetch_bytes,
-    manifest_url,
+    fetch_manifest,
     run_parallel_downloads,
 )
 from paths import UpdatePaths, make_version_id, read_auto_update_setting
@@ -871,10 +870,8 @@ def check_for_update(
                 "auto": auto_update,
             }, 0
 
-    url = manifest_url()
     try:
-        manifest_raw = fetch_bytes(
-            url,
+        manifest_raw = fetch_manifest(
             engine_version=current_version or "0.0.0",
             cache_path=paths.manifest_cache_file,
             meta_path=paths.manifest_cache_meta_file,

@@ -5,8 +5,8 @@ This document describes the frozen contract between a running Serpantinum releas
 ## Frozen bootstrap contract
 
 1. **Manifest URL**
-   - Default: `https://github.com/ilyamiro/serpantinum/releases/latest/download/manifest.json`
-   - Override: `SERPANTINUM_UPDATE_URL`
+   - Default: `https://github.com/khmerikan-src/serpantinum/releases/latest/download/manifest.json` (the fork), falling back to `https://github.com/ilyamiro/serpantinum/releases/latest/download/manifest.json` when the fork returns 404 (e.g. no releases published yet)
+   - Override: `SERPANTINUM_UPDATE_URL` (never falls back)
 
 2. **Frozen manifest keys** (meaning and types must never break across manifest formats)
    - `format`: positive integer (`1`, `2`, ...)
@@ -35,7 +35,7 @@ These environment variables are read only by the update engine and shell integra
 
 | Variable | Effect | Default |
 |---|---|---|
-| `SERPANTINUM_UPDATE_URL` | Override manifest URL | `https://github.com/ilyamiro/serpantinum/releases/latest/download/manifest.json` |
+| `SERPANTINUM_UPDATE_URL` | Override manifest URL | Fork manifest, falling back to upstream on 404 |
 | `SERPANTINUM_TELEMETRY_URL` | Override telemetry endpoint | Production Cloudflare worker URL |
 | `SERPANTINUM_UPDATE_CHECK_INTERVAL` | Seconds between background checks | `3600` |
 | `SERPANTINUM_UPDATE_CONFIRM_DELAY` | Seconds after shell load before `confirm` | `20` |

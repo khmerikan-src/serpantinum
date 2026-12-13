@@ -11,7 +11,7 @@ from activation import apply_update, is_pending_activatable, rollback
 from kind import REQUIRED_SYSTEM_LINKS, REQUIRED_USER_LINKS, check_layout_links, detect_kind, resolve_running_tree
 from lock import EXIT_LOCK_BUSY
 from manifest import ManifestError, SUPPORTED_FORMAT, parse_manifest_json, validate_bootstrap_manifest, validate_manifest
-from net import NetworkError, fetch_bytes, manifest_url
+from net import NetworkError, fetch_manifest
 from paths import UpdatePaths, read_auto_update_setting
 from stage import (
     bootstrap_and_stage,
@@ -322,8 +322,7 @@ def _cmd_check(paths: UpdatePaths, tr: Translator, as_json: bool) -> int:
         return 3
 
     try:
-        raw = fetch_bytes(
-            manifest_url(),
+        raw = fetch_manifest(
             engine_version=current_ver or "0.0.0",
             cache_path=paths.manifest_cache_file,
             meta_path=paths.manifest_cache_meta_file,
@@ -511,8 +510,7 @@ def _cmd_update(paths: UpdatePaths, tr: Translator, yes: bool, no_restart: bool)
 
     print(tr.t("cli.update.checking"))
     try:
-        manifest_raw = fetch_bytes(
-            manifest_url(),
+        manifest_raw = fetch_manifest(
             engine_version=current_ver or "0.0.0",
             cache_path=paths.manifest_cache_file,
             meta_path=paths.manifest_cache_meta_file,

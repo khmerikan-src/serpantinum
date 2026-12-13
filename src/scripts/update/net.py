@@ -18,6 +18,9 @@ from store import HashMismatchError
 
 
 DEFAULT_MANIFEST_URL = "https://github.com/ilyamiro/serpantinum/releases/latest/download/manifest.json"
+# Fork releases take precedence; upstream is the fallback when the fork
+# has not published a manifest yet (e.g. a fresh fork with no releases).
+FORK_MANIFEST_URL = "https://github.com/khmerikan-src/serpantinum/releases/latest/download/manifest.json"
 DEFAULT_TIMEOUT = 15
 DEFAULT_RETRIES = 3
 DEFAULT_BACKOFF = (1.0, 3.0, 9.0)
@@ -36,7 +39,7 @@ class NetworkError(RuntimeError):
 
 def manifest_url() -> str:
     override = os.environ.get("SERPANTINUM_UPDATE_URL", "").strip()
-    return override or DEFAULT_MANIFEST_URL
+    return override or FORK_MANIFEST_URL
 
 
 def user_agent(engine_version: str) -> str:
@@ -243,6 +246,44 @@ def fetch_bytes(
     if isinstance(last_exc, NetworkError):
         raise last_exc
     raise NetworkError(f"failed to fetch {url}: {last_exc}") from last_exc
+
+
+def fetch_manifest(
+    engine_version: str,
+    cache_path: Path,
+    meta_path: Path,
+    timeout: float = DEFAULT_TIMEOUT,
+    retries: int = DEFAULT_RETRIES,
+    backoff: tuple[float, ...] | None = None,
+) -> bytes:
+    """Fetch the update manifest, falling back to upstream on a fork 404.
+
+    An explicit SERPANTINUM_UPDATE_URL is never overridden.
+    """
+    override = os.environ.get("SERPANTINUM_UPDATE_URL", "").strip()
+    url = override or FORK_MANIFEST_URL
+    try:
+        return fetch_bytes(
+            url,
+            engine_version=engine_version,
+            timeout=timeout,
+            retries=retries,
+            backoff=backoff,
+            cache_path=cache_path,
+            meta_path=meta_path,
+        )
+    except NetworkError as exc:
+        if exc.is_not_found and not override and url != DEFAULT_MANIFEST_URL:
+            return fetch_bytes(
+                DEFAULT_MANIFEST_URL,
+                engine_version=engine_version,
+                timeout=timeout,
+                retries=retries,
+                backoff=backoff,
+                cache_path=cache_path,
+                meta_path=meta_path,
+            )
+        raise
 
 
 def download_verified_to_temp(

@@ -477,7 +477,7 @@ class TestStatusWritesAndDurability(unittest.TestCase):
 
             with mock.patch.object(stage, "detect_kind", return_value="script"), \
                  mock.patch.object(stage, "check_layout_links", return_value=(True, [])), \
-                 mock.patch.object(stage, "fetch_bytes", return_value=raw_manifest), \
+                 mock.patch.object(stage, "fetch_manifest", return_value=raw_manifest), \
                  mock.patch.object(status.os, "fsync", wraps=os.fsync) as fsync_mock:
                 res1, rc1 = stage.check_for_update(up, qs_probe=False, ski_probe=False)
                 self.assertEqual(rc1, 0)

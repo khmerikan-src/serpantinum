@@ -14,8 +14,10 @@ if str(UPDATE_DIR) not in sys.path:
     sys.path.insert(0, str(UPDATE_DIR))
 
 from activation import confirm
+import net
 from net import fetch_bytes_conditional
 from paths import UpdatePaths
+from unittest import mock
 
 
 class _ConditionalHandler(http.server.BaseHTTPRequestHandler):
@@ -175,6 +177,72 @@ class TestManifestCacheAndConfirm(unittest.TestCase):
         rc = confirm(self.paths)
         self.assertEqual(rc, 0)
         self.assertFalse(self.paths.lock_file.exists())
+
+
+class ManifestFallbackTests(unittest.TestCase):
+    class _Server:
+        def __init__(self, pages):
+            self.pages = pages
+            outer = self
+
+            class Handler(http.server.BaseHTTPRequestHandler):
+                def log_message(self, format, *args):
+                    pass
+
+                def do_GET(self):
+                    code, body = outer.pages.get(self.path, (404, b""))
+                    self.send_response(code)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+
+            httpd = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+            self.base = f"http://127.0.0.1:{httpd.server_address[1]}"
+            self.httpd = httpd
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+        def url(self, path):
+            return self.base + path
+
+        def close(self):
+            self.httpd.shutdown()
+
+    def test_uses_fork_manifest_when_available(self):
+        fork_body = b'{"version": "9.9.9"}'
+        srv = self._Server({"/fork/manifest.json": (200, fork_body), "/up/manifest.json": (200, b"{}")})
+        try:
+            with mock.patch.object(net, "FORK_MANIFEST_URL", srv.url("/fork/manifest.json")), \
+                 mock.patch.object(net, "DEFAULT_MANIFEST_URL", srv.url("/up/manifest.json")), \
+                 mock.patch.dict(os.environ, {"SERPANTINUM_UPDATE_URL": ""}):
+                with tempfile.TemporaryDirectory() as tmp:
+                    data = net.fetch_manifest("0.0.0", Path(tmp) / "c", Path(tmp) / "m")
+            self.assertEqual(data, fork_body)
+        finally:
+            srv.close()
+
+    def test_falls_back_to_upstream_on_fork_404(self):
+        upstream_body = b'{"version": "1.2.3"}'
+        srv = self._Server({"/fork/manifest.json": (404, b""), "/up/manifest.json": (200, upstream_body)})
+        try:
+            with mock.patch.object(net, "FORK_MANIFEST_URL", srv.url("/fork/manifest.json")), \
+                 mock.patch.object(net, "DEFAULT_MANIFEST_URL", srv.url("/up/manifest.json")), \
+                 mock.patch.dict(os.environ, {"SERPANTINUM_UPDATE_URL": ""}):
+                with tempfile.TemporaryDirectory() as tmp:
+                    data = net.fetch_manifest("0.0.0", Path(tmp) / "c", Path(tmp) / "m")
+            self.assertEqual(data, upstream_body)
+        finally:
+            srv.close()
+
+    def test_explicit_override_does_not_fall_back(self):
+        srv = self._Server({"/override/manifest.json": (404, b""), "/up/manifest.json": (200, b"{}")})
+        try:
+            with mock.patch.dict(os.environ, {"SERPANTINUM_UPDATE_URL": srv.url("/override/manifest.json")}):
+                with tempfile.TemporaryDirectory() as tmp:
+                    with self.assertRaises(net.NetworkError):
+                        net.fetch_manifest("0.0.0", Path(tmp) / "c", Path(tmp) / "m")
+        finally:
+            srv.close()
 
 
 if __name__ == "__main__":
